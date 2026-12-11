@@ -1,0 +1,26 @@
+# Compiled outputs & Maven
+target/
+**/target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Environment & local DB files
+.env
+*.db
+*.mv.db
+*.trace.db
+data/
+
+# Logs & temporary debug artifacts
+logs/
+*.log
