@@ -1,0 +1,54 @@
+server:
+  port: ${BRANCH_POS_PORT:8081}
+
+spring:
+  application:
+    name: branch-pos
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  opentelemetry:
+    tracing:
+      sampling:
+        probability: 1.0
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+pharmasync:
+  branch:
+    branch-id: ${BRANCH_ID:BR-001}
+    branch-name: ${BRANCH_NAME:Dhaka Central Branch}
+    region-code: ${BRANCH_REGION:DHAKA}
+    hq-base-url: ${BRANCH_HQ_BASE_URL:http://localhost:8080}
+    sync-username: ${BRANCH_SYNC_USERNAME}
+    sync-password: ${BRANCH_SYNC_PASSWORD}
+    staff-username: ${BRANCH_STAFF_USERNAME}
+    staff-password: ${BRANCH_STAFF_PASSWORD}
+    sync-enabled: ${BRANCH_SYNC_ENABLED:true}
+    sync-interval-ms: ${BRANCH_SYNC_INTERVAL_MS:15000}
+    max-batch-size: 50
+    max-retries: 3
+    initial-backoff-ms: 250
+    max-backoff-ms: 5000
+    seed-demo: ${BRANCH_SEED_DEMO:false}

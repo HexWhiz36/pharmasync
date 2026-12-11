@@ -21,6 +21,7 @@
     <modules>
         <module>shared-domain</module>
         <module>head-office</module>
+        <module>branch-pos</module>
     </modules>
 
     <properties>

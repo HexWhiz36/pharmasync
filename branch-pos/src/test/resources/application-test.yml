@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:branch_test_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+pharmasync:
+  branch:
+    branch-id: BR-001
+    branch-name: Dhaka Central Branch
+    region-code: DHAKA
+    hq-base-url: http://localhost:18080
+    sync-username: test_branch_001
+    sync-password: test_branch_001_password
+    staff-username: test_staff
+    staff-password: test_staff_password
+    sync-enabled: false
+    initial-backoff-ms: 50
+    max-backoff-ms: 100
+    max-retries: 2
+    seed-demo: false
