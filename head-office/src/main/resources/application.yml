@@ -1,5 +1,9 @@
 server:
   port: ${HQ_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: HQ_SESSIONID
 
 spring:
   application:
