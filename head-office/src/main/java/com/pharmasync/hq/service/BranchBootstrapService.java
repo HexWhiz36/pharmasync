@@ -16,6 +16,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -65,17 +66,23 @@ public class BranchBootstrapService implements ApplicationRunner {
     }
 
     private void seedInitialCatalogueAndBatches() {
-        MedicineResponse paracetamol = catalogueService.createMedicine(new CreateMedicineRequest(
-                "MED-PARA-500", "Paracetamol", "Napa", "500mg",
-                DosageForm.TABLET, 10, 10, false, "DHAKA", new BigDecimal("1.20")));
+        MedicineResponse paracetamol = catalogueService.createMedicineWithId(
+                UUID.nameUUIDFromBytes("MED-PARA-500".getBytes(StandardCharsets.UTF_8)),
+                new CreateMedicineRequest(
+                        "MED-PARA-500", "Paracetamol", "Napa", "500mg",
+                        DosageForm.TABLET, 10, 10, false, "DHAKA", new BigDecimal("1.20")));
 
-        MedicineResponse amoxicillin = catalogueService.createMedicine(new CreateMedicineRequest(
-                "MED-AMOX-500", "Amoxicillin", "Moxacil", "500mg",
-                DosageForm.CAPSULE, 10, 10, true, "DHAKA", new BigDecimal("8.50")));
+        MedicineResponse amoxicillin = catalogueService.createMedicineWithId(
+                UUID.nameUUIDFromBytes("MED-AMOX-500".getBytes(StandardCharsets.UTF_8)),
+                new CreateMedicineRequest(
+                        "MED-AMOX-500", "Amoxicillin", "Moxacil", "500mg",
+                        DosageForm.CAPSULE, 10, 10, true, "DHAKA", new BigDecimal("8.50")));
 
-        MedicineResponse omeprazole = catalogueService.createMedicine(new CreateMedicineRequest(
-                "MED-OMEP-20", "Omeprazole", "Seclo", "20mg",
-                DosageForm.CAPSULE, 10, 6, false, "DHAKA", new BigDecimal("6.00")));
+        MedicineResponse omeprazole = catalogueService.createMedicineWithId(
+                UUID.nameUUIDFromBytes("MED-OMEP-20".getBytes(StandardCharsets.UTF_8)),
+                new CreateMedicineRequest(
+                        "MED-OMEP-20", "Omeprazole", "Seclo", "20mg",
+                        DosageForm.CAPSULE, 10, 6, false, "DHAKA", new BigDecimal("6.00")));
 
         LocalDate today = LocalDate.now(clock);
         String primaryBranch = securityProperties.getBranches().get(0).getBranchId();

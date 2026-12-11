@@ -48,6 +48,11 @@ public class CatalogueService {
 
     @Transactional
     public MedicineResponse createMedicine(CreateMedicineRequest request) {
+        return createMedicineWithId(UUID.randomUUID(), request);
+    }
+
+    @Transactional
+    public MedicineResponse createMedicineWithId(UUID medicineId, CreateMedicineRequest request) {
         if (medicineRepository.findBySku(request.sku().trim()).isPresent()) {
             throw new IllegalArgumentException("Medicine SKU already exists: " + request.sku());
         }
@@ -57,7 +62,7 @@ public class CatalogueService {
         Instant now = clock.instant();
 
         MedicineEntity medicine = new MedicineEntity(
-                UUID.randomUUID(),
+                medicineId,
                 request.sku().trim(),
                 request.genericName().trim(),
                 request.brandName().trim(),

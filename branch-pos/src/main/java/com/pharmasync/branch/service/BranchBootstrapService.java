@@ -16,6 +16,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -50,21 +51,28 @@ public class BranchBootstrapService implements ApplicationRunner {
         syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
                 .orElseGet(() -> syncStateRepository.save(new BranchSyncStateEntity()));
 
-        if (properties.isSeedDemo() && medicineRepository.count() == 0) {
+        if (properties.isSeedDemo()
+                && "BR-001".equals(properties.getBranchId())
+                && medicineRepository.count() == 0) {
             seedInitialOfflineCatalogue();
         }
     }
 
     private void seedInitialOfflineCatalogue() {
         LocalMedicineEntity para = medicineRepository.save(new LocalMedicineEntity(
-                UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaa001"),
+                UUID.nameUUIDFromBytes("MED-PARA-500".getBytes(StandardCharsets.UTF_8)),
                 "MED-PARA-500", "Paracetamol", "Napa", "500mg",
                 DosageForm.TABLET, 10, 10, false, new BigDecimal("1.20"), true));
 
         LocalMedicineEntity amox = medicineRepository.save(new LocalMedicineEntity(
-                UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaa002"),
+                UUID.nameUUIDFromBytes("MED-AMOX-500".getBytes(StandardCharsets.UTF_8)),
                 "MED-AMOX-500", "Amoxicillin", "Moxacil", "500mg",
                 DosageForm.CAPSULE, 10, 10, true, new BigDecimal("8.50"), true));
+
+        LocalMedicineEntity omep = medicineRepository.save(new LocalMedicineEntity(
+                UUID.nameUUIDFromBytes("MED-OMEP-20".getBytes(StandardCharsets.UTF_8)),
+                "MED-OMEP-20", "Omeprazole", "Seclo", "20mg",
+                DosageForm.CAPSULE, 10, 6, false, new BigDecimal("6.00"), true));
 
         LocalDate today = LocalDate.now(clock);
         batchRepository.save(new LocalBatchEntity(
@@ -74,6 +82,10 @@ public class BranchBootstrapService implements ApplicationRunner {
         batchRepository.save(new LocalBatchEntity(
                 UUID.fromString("22222222-2222-2222-2222-222222222201"),
                 amox, "AMOX-2026-A", today.plusDays(120), BatchState.ACTIVE, 300));
+
+        batchRepository.save(new LocalBatchEntity(
+                UUID.fromString("33333333-3333-3333-3333-333333333301"),
+                omep, "OMEP-2026-A", today.plusDays(60), BatchState.ACTIVE, 250));
 
         log.info("Seeded offline branch catalogue & batches for {}", properties.getBranchId());
     }
