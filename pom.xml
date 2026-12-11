@@ -20,6 +20,7 @@
 
     <modules>
         <module>shared-domain</module>
+        <module>head-office</module>
     </modules>
 
     <properties>

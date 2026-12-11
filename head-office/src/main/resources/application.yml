@@ -1,0 +1,59 @@
+server:
+  port: ${HQ_PORT:8080}
+
+spring:
+  application:
+    name: head-office
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  opentelemetry:
+    tracing:
+      sampling:
+        probability: 1.0
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+pharmasync:
+  hq:
+    seed-demo: ${HQ_SEED_DEMO:true}
+    inventory:
+      expiring-within-days: 90
+      default-safety-stock-days: 7
+      default-lead-time-days: 5
+      velocity-window-days: 30
+    security:
+      admin-username: ${HQ_ADMIN_USERNAME}
+      admin-password: ${HQ_ADMIN_PASSWORD}
+      branches:
+        - branch-id: ${BRANCH_01_ID:BR-001}
+          branch-name: ${BRANCH_01_NAME:Dhaka Central Branch}
+          region-code: ${BRANCH_01_REGION:DHAKA}
+          username: ${BRANCH_01_USERNAME}
+          password: ${BRANCH_01_PASSWORD}
+        - branch-id: ${BRANCH_02_ID:BR-002}
+          branch-name: ${BRANCH_02_NAME:Chattogram Port Branch}
+          region-code: ${BRANCH_02_REGION:CHATTOGRAM}
+          username: ${BRANCH_02_USERNAME}
+          password: ${BRANCH_02_PASSWORD}

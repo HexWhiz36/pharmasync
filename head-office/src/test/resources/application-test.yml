@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:hq_test_db;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+pharmasync:
+  hq:
+    seed-demo: false
+    security:
+      admin-username: test_hq_admin
+      admin-password: test_hq_password
+      branches:
+        - branch-id: BR-001
+          branch-name: Dhaka Central Branch
+          region-code: DHAKA
+          username: test_branch_001
+          password: test_branch_001_password
+        - branch-id: BR-002
+          branch-name: Chattogram Port Branch
+          region-code: CHATTOGRAM
+          username: test_branch_002
+          password: test_branch_002_password

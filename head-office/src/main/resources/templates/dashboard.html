@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PharmaSync Head Office Dashboard</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #f5f7fa; color: #1f2937; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .kpi-label { font-size: 12px; text-transform: uppercase; color: #6b7280; }
+        .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; color: #0f766e; }
+        .warn { color: #b45309; }
+        .danger { color: #b91c1c; }
+        h2 { margin-top: 28px; margin-bottom: 10px; font-size: 18px; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 24px; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 14px; }
+        th { background: #f9fafb; font-weight: 600; color: #374151; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #0369a1; }
+        .badge-danger { background: #fee2e2; color: #b91c1c; }
+        .badge-warn { background: #fef3c7; color: #b45309; }
+        a { color: #0f766e; text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1 style="margin:0;">PharmaSync Head Office Dashboard</h1>
+        <p style="margin:4px 0 0;color:#6b7280;">Central Inventory, Branch Sync Health, Recalls &amp; Expiry Exposure</p>
+    </div>
+    <div>
+        <a href="/swagger-ui.html">OpenAPI / Swagger UI</a>
+    </div>
+</header>
+
+<div class="grid">
+    <div class="card">
+        <div class="kpi-label">Catalogue Medicines</div>
+        <div class="kpi-value" th:text="${summary.totalMedicines}">0</div>
+    </div>
+    <div class="card">
+        <div class="kpi-label">Tracked Batches</div>
+        <div class="kpi-value" th:text="${summary.totalBatches}">0</div>
+    </div>
+    <div class="card">
+        <div class="kpi-label">Expiring &le; 90 Days</div>
+        <div class="kpi-value warn" th:text="${summary.expiringWithin90DaysCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="kpi-label">Expiring Value (&le; 90d)</div>
+        <div class="kpi-value warn" th:text="${#numbers.formatDecimal(summary.expiringWithin90DaysValue, 1, 2)}">0.00</div>
+    </div>
+    <div class="card">
+        <div class="kpi-label">Active Recalls</div>
+        <div class="kpi-value danger" th:text="${summary.activeRecallsCount}">0</div>
+    </div>
+    <div class="card">
+        <div class="kpi-label">Open Stock Count Tasks</div>
+        <div class="kpi-value danger" th:text="${summary.openStockCountTasks}">0</div>
+    </div>
+</div>
+
+<h2>Branch Sync Status</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Branch ID</th>
+        <th>Branch Name</th>
+        <th>Region</th>
+        <th>Last Sync Time</th>
+        <th>Acked Logical Clock</th>
+        <th>Pending HQ Alerts</th>
+        <th>Processed Ops</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="b : ${summary.branchStatuses}">
+        <td th:text="${b.branchId}">BR-001</td>
+        <td th:text="${b.branchName}">Branch</td>
+        <td th:text="${b.regionCode}">DHAKA</td>
+        <td th:text="${b.lastSyncAt != null ? b.lastSyncAt : 'Never synced'}">Never</td>
+        <td th:text="${b.lastAckedLogicalClock}">0</td>
+        <td th:text="${b.pendingOperationsCount}">0</td>
+        <td th:text="${b.processedOperationsCount}">0</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Stock by Product, Batch &amp; Branch</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Branch</th>
+        <th>SKU</th>
+        <th>Brand</th>
+        <th>Batch #</th>
+        <th>Expiry Date</th>
+        <th>State</th>
+        <th>Qty On Hand</th>
+        <th>Stock Value</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="batch : ${batches}">
+        <td th:text="${batch.branchId}">BR-001</td>
+        <td th:text="${batch.medicineSku}">SKU</td>
+        <td th:text="${batch.brandName}">Brand</td>
+        <td th:text="${batch.batchNumber}">BATCH</td>
+        <td th:text="${batch.expiryDate}">2027-01-01</td>
+        <td>
+            <span class="badge"
+                  th:classappend="${batch.state.name() == 'RECALLED' || batch.state.name() == 'EXPIRED'} ? 'badge-danger' : (${batch.state.name() == 'QUARANTINED'} ? 'badge-warn' : '')"
+                  th:text="${batch.state}">ACTIVE</span>
+        </td>
+        <td th:text="${batch.quantityOnHand}">0</td>
+        <td th:text="${#numbers.formatDecimal(batch.stockValue, 1, 2)}">0.00</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Batches Expiring Within 90 Days</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Branch</th>
+        <th>Brand</th>
+        <th>Batch #</th>
+        <th>Expiry Date</th>
+        <th>Qty</th>
+        <th>Value at Risk</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="e : ${expiringBatches}">
+        <td th:text="${e.branchId}">BR-001</td>
+        <td th:text="${e.brandName}">Brand</td>
+        <td th:text="${e.batchNumber}">BATCH</td>
+        <td th:text="${e.expiryDate}">2027-01-01</td>
+        <td th:text="${e.quantityOnHand}">0</td>
+        <td th:text="${#numbers.formatDecimal(e.stockValue, 1, 2)}">0.00</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Active Recalls &amp; Post-Recall Sales Audit</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Batch #</th>
+        <th>Recalled At</th>
+        <th>Reason</th>
+        <th>Total On Hand</th>
+        <th>Sold After Recall</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="r : ${recalls}">
+        <td th:text="${r.batchNumber}">BATCH</td>
+        <td th:text="${r.recalledAt}">2026-12-12</td>
+        <td th:text="${r.reason}">Reason</td>
+        <td th:text="${r.totalQuantityOnHandAcrossBranches}">0</td>
+        <td th:text="${r.totalUnitsSoldAfterRecall}">0</td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Suggested Reorders (30-Day Velocity)</h2>
+<table>
+    <thead>
+    <tr>
+        <th>Branch</th>
+        <th>SKU</th>
+        <th>Brand</th>
+        <th>On Hand</th>
+        <th>30d Sold</th>
+        <th>Daily Velocity</th>
+        <th>Reorder Point</th>
+        <th>Suggested Qty</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="ro : ${reorders}">
+        <td th:text="${ro.branchId}">BR-001</td>
+        <td th:text="${ro.sku}">SKU</td>
+        <td th:text="${ro.brandName}">Brand</td>
+        <td th:text="${ro.currentStockOnHand}">0</td>
+        <td th:text="${ro.unitsSoldLast30Days}">0</td>
+        <td th:text="${ro.dailyVelocity}">0.0</td>
+        <td th:text="${ro.reorderPointUnits}">0</td>
+        <td th:text="${ro.suggestedOrderQty}">0</td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>
