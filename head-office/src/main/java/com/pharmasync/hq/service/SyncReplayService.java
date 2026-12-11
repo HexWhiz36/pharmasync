@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -177,7 +178,24 @@ public class SyncReplayService {
             Instant now
     ) {
         HqBatchEntity batch = batchRepository.findById(command.batchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Batch not found during sync: " + command.batchId()));
+                .orElseGet(() -> {
+                    if (command.type() == OperationType.RECEIVE || command.type() == OperationType.TRANSFER_RECEIVE) {
+                        MedicineEntity med = medicineRepository.findById(payload.medicineId())
+                                .orElseThrow(() -> new ResourceNotFoundException("Medicine not found during sync: " + payload.medicineId()));
+                        return batchRepository.save(new HqBatchEntity(
+                                command.batchId(),
+                                med,
+                                branch,
+                                "BR-" + command.batchId().toString().substring(0, 8),
+                                LocalDate.now(clock).plusDays(365),
+                                BatchState.ACTIVE,
+                                0,
+                                command.unitPrice(),
+                                clockService.nextClock()
+                        ));
+                    }
+                    throw new ResourceNotFoundException("Batch not found during sync: " + command.batchId());
+                });
 
         int resultingQty = batch.getQuantityOnHand() + command.qtyDelta();
 

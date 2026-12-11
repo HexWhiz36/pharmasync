@@ -1,0 +1,13 @@
+=== QA2: Convergence / Chaos Run (3 Branches, Disconnects, Transfers, Price Change, Recall) ===
+HQ updated MED-A DHAKA price 6.00 -> 7.50 while BR-002 is offline.
+Simulated mid-chaos HQ disconnect at step 10 (BR-001 sync gracefully failed/queued).
+HQ reconnected at step 20.
+HQ issued recall on batch QA2-B1.
+HQ recorded 4 price variance record(s) from offline stale-price sale.
+  BR-001 Med-A: expected=467, HQ=467, Branch=467 (receipts=500, sales=7, returns=2, t_in=0, t_out=30, adj=2) -> MATCH
+  BR-001 Med-B: expected=495, HQ=495, Branch=495 (receipts=500, sales=5, returns=0, t_in=0, t_out=0, adj=0) -> MATCH
+  BR-002 Med-A: expected=516, HQ=516, Branch=516 (receipts=500, sales=17, returns=3, t_in=30, t_out=0, adj=0) -> MATCH
+  BR-002 Med-B: expected=480, HQ=480, Branch=480 (receipts=500, sales=12, returns=10, t_in=0, t_out=20, adj=2) -> MATCH
+  BR-003 Med-A: expected=491, HQ=491, Branch=491 (receipts=500, sales=11, returns=0, t_in=0, t_out=0, adj=2) -> MATCH
+  BR-003 Med-B: expected=517, HQ=517, Branch=517 (receipts=500, sales=4, returns=1, t_in=20, t_out=0, adj=0) -> MATCH
+All 3 branches & HQ converged with 0 stock discrepancies and recall state propagated -> PASS

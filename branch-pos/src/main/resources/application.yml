@@ -47,7 +47,7 @@ pharmasync:
     staff-password: ${BRANCH_STAFF_PASSWORD}
     sync-enabled: ${BRANCH_SYNC_ENABLED:true}
     sync-interval-ms: ${BRANCH_SYNC_INTERVAL_MS:15000}
-    max-batch-size: 50
+    max-batch-size: ${BRANCH_SYNC_BATCH_SIZE:100}
     max-retries: 3
     initial-backoff-ms: 250
     max-backoff-ms: 5000

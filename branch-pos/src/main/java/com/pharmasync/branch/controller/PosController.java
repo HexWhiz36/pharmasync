@@ -4,11 +4,13 @@ import com.pharmasync.branch.dto.BarcodeScanRequest;
 import com.pharmasync.branch.dto.LocalBatchResponse;
 import com.pharmasync.branch.dto.LocalMedicineResponse;
 import com.pharmasync.branch.dto.OutboxOperationResponse;
+import com.pharmasync.branch.dto.PosCheckoutRequest;
 import com.pharmasync.branch.dto.PosReceiveRequest;
 import com.pharmasync.branch.dto.PosReturnRequest;
 import com.pharmasync.branch.dto.PosSaleRequest;
 import com.pharmasync.branch.dto.PosSaleResponse;
 import com.pharmasync.branch.dto.PosStockCountRequest;
+import com.pharmasync.branch.dto.PosTransferRequest;
 import com.pharmasync.branch.dto.ReceiptResponse;
 import com.pharmasync.branch.dto.SyncStatusResponse;
 import com.pharmasync.branch.service.PosOperationService;
@@ -89,6 +91,13 @@ public class PosController {
         return posService.recordSale(request);
     }
 
+    @PostMapping("/checkouts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Record multi-item offline-safe FEFO checkout in a single receipt and unit of work")
+    public PosSaleResponse checkout(@Valid @RequestBody PosCheckoutRequest request) {
+        return posService.recordCheckout(request);
+    }
+
     @PostMapping("/returns")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Record customer return and append to outbox")
@@ -108,6 +117,20 @@ public class PosController {
     @Operation(summary = "Record physical stock count adjustment and append to outbox")
     public OutboxOperationResponse stockCount(@Valid @RequestBody PosStockCountRequest request) {
         return posService.recordStockCount(request);
+    }
+
+    @PostMapping("/transfers/dispatch")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Record branch transfer dispatch and append TRANSFER_DISPATCH to outbox")
+    public OutboxOperationResponse transferDispatch(@Valid @RequestBody PosTransferRequest request) {
+        return posService.recordTransferDispatch(request);
+    }
+
+    @PostMapping("/transfers/receive")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Record branch transfer receipt and append TRANSFER_RECEIVE to outbox")
+    public OutboxOperationResponse transferReceive(@Valid @RequestBody PosTransferRequest request) {
+        return posService.recordTransferReceive(request);
     }
 
     @GetMapping("/sync/status")

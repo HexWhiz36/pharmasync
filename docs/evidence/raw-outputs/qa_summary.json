@@ -1,0 +1,51 @@
+{
+  "QA3": {
+    "pass": true,
+    "online": {
+      "scan_p50": 5.7,
+      "scan_p95": 8.68,
+      "scan_max": 21.38,
+      "checkout_p50": 24.74,
+      "checkout_p95": 55.86,
+      "checkout_max": 100.19
+    },
+    "offline": {
+      "scan_p50": 3.47,
+      "scan_p95": 4.63,
+      "scan_max": 8.73,
+      "checkout_p50": 16.55,
+      "checkout_p95": 21.44,
+      "checkout_max": 51.48
+    }
+  },
+  "QA4": {
+    "pass": true,
+    "expired_sales_allowed": 0,
+    "post_recall_sales_allowed": 0,
+    "incomplete_rx_sales_allowed": 0
+  },
+  "QA5": {
+    "pass": true,
+    "total_sync_seconds": 18.77,
+    "phase1_seconds": 10.43,
+    "phase2_seconds": 8.34,
+    "pending_after_interrupt": 400,
+    "resume_batches_sent": 4,
+    "total_bytes": 326355
+  },
+  "QA1": {
+    "pass": true,
+    "sync_seconds": 46.771,
+    "ops_per_sec": 106.9,
+    "sales_recorded": 5000,
+    "lost": 0,
+    "duplicated": 0,
+    "final_stock": 1000
+  },
+  "QA2": {
+    "pass": true,
+    "branches_tested": 3,
+    "batches_verified": 6,
+    "price_variances": 4
+  }
+}

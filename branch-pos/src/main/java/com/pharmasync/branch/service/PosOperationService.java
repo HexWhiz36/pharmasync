@@ -9,11 +9,13 @@ import com.pharmasync.branch.domain.ReceiptRecordEntity;
 import com.pharmasync.branch.dto.LocalBatchResponse;
 import com.pharmasync.branch.dto.LocalMedicineResponse;
 import com.pharmasync.branch.dto.OutboxOperationResponse;
+import com.pharmasync.branch.dto.PosCheckoutRequest;
 import com.pharmasync.branch.dto.PosReceiveRequest;
 import com.pharmasync.branch.dto.PosReturnRequest;
 import com.pharmasync.branch.dto.PosSaleRequest;
 import com.pharmasync.branch.dto.PosSaleResponse;
 import com.pharmasync.branch.dto.PosStockCountRequest;
+import com.pharmasync.branch.dto.PosTransferRequest;
 import com.pharmasync.branch.dto.ReceiptResponse;
 import com.pharmasync.branch.repository.BranchSyncStateRepository;
 import com.pharmasync.branch.repository.LocalBatchRepository;
@@ -97,74 +99,95 @@ public class PosOperationService {
      */
     @Transactional
     public PosSaleResponse recordSale(PosSaleRequest request) {
-        LocalMedicineEntity medicine = medicineRepository.findById(request.medicineId())
-                .orElseThrow(() -> new BranchResourceNotFoundException("Medicine not found: " + request.medicineId()));
+        return recordCheckout(new PosCheckoutRequest(List.of(request)));
+    }
 
-        RxDetails rxDetails = new RxDetails(request.prescriberRegNo(), request.patientName(), request.prescriptionDate());
-        if (medicine.isPrescriptionOnly() && !rxDetails.isComplete()) {
-            throw new MissingPrescriptionException(
-                    "Prescription-only medicine '" + medicine.getBrandName()
-                            + "' requires prescriberRegNo, patientName, and prescriptionDate");
-        }
-
-        PackHierarchy hierarchy = medicine.toPackHierarchy();
-        int baseUnitsRequested = hierarchy.toBaseUnits(request.packTier(), request.quantity());
-
-        List<LocalBatchEntity> localBatches = batchRepository.findByMedicineId(medicine.getId());
-        Map<UUID, LocalBatchEntity> batchById = localBatches.stream()
-                .collect(Collectors.toMap(LocalBatchEntity::getId, b -> b));
-        List<StockBatch> domainBatches = localBatches.stream().map(LocalBatchEntity::toDomain).toList();
-
-        LocalDate today = LocalDate.now(clock);
-        List<BatchAllocation> allocations = pickingStrategy.allocate(domainBatches, baseUnitsRequested, today);
-
+    /**
+     * Unit of Work boundary: processes 1..N line items (e.g. 5-item checkout), validates Rx,
+     * applies Composite pack conversion, runs FEFO Strategy, updates batch stock, inserts Outbox
+     * operations, and prints/saves receipt atomically.
+     */
+    @Transactional
+    public PosSaleResponse recordCheckout(PosCheckoutRequest checkoutRequest) {
         BranchSyncStateEntity syncState = lockOrCreateSyncState();
         Instant now = clock.instant();
+        LocalDate today = LocalDate.now(clock);
+
+        List<BatchAllocation> allAllocations = new ArrayList<>();
         List<UUID> outboxOpIds = new ArrayList<>();
         List<ReceiptLine> receiptLines = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
+        int totalBaseUnitsSold = 0;
+        String patientName = null;
 
-        for (BatchAllocation allocation : allocations) {
-            LocalBatchEntity batch = batchById.get(allocation.batchId());
-            batch.setQuantityOnHand(batch.getQuantityOnHand() - allocation.allocatedQuantity());
-            batchRepository.save(batch);
+        for (PosSaleRequest request : checkoutRequest.items()) {
+            LocalMedicineEntity medicine = medicineRepository.findById(request.medicineId())
+                    .orElseThrow(() -> new BranchResourceNotFoundException("Medicine not found: " + request.medicineId()));
 
-            long logicalClock = syncState.incrementAndGetLogicalClock();
-            UUID opId = UUID.randomUUID();
-            RxDetails persistedRx = rxDetails.isComplete() ? rxDetails : null;
-            // Validate via Command pattern before persisting to Outbox
-            BranchOperation command = new BranchOperation(
-                    opId, logicalClock, OperationType.SALE, batch.getId(),
-                    -allocation.allocatedQuantity(), medicine.getUnitPrice(), now, persistedRx);
+            RxDetails rxDetails = new RxDetails(request.prescriberRegNo(), request.patientName(), request.prescriptionDate());
+            if (medicine.isPrescriptionOnly() && !rxDetails.isComplete()) {
+                throw new MissingPrescriptionException(
+                        "Prescription-only medicine '" + medicine.getBrandName()
+                                + "' requires prescriberRegNo, patientName, and prescriptionDate");
+            }
+            if (patientName == null && rxDetails.patientName() != null && !rxDetails.patientName().isBlank()) {
+                patientName = rxDetails.patientName();
+            }
 
-            outboxRepository.save(new OutboxOperationEntity(
-                    command.opId(),
-                    command.logicalClock(),
-                    command.type(),
-                    medicine.getId(),
-                    command.batchId(),
-                    command.qtyDelta(),
-                    command.unitPrice(),
-                    command.occurredAt(),
-                    command.rxDetails()
-            ));
-            outboxOpIds.add(opId);
+            PackHierarchy hierarchy = medicine.toPackHierarchy();
+            int baseUnitsRequested = hierarchy.toBaseUnits(request.packTier(), request.quantity());
+            totalBaseUnitsSold += baseUnitsRequested;
 
-            BigDecimal lineTotal = medicine.getUnitPrice().multiply(BigDecimal.valueOf(allocation.allocatedQuantity()));
-            totalAmount = totalAmount.add(lineTotal);
-            receiptLines.add(new ReceiptLine(
-                    medicine.getBrandName() + " (" + medicine.getStrength() + ")",
-                    batch.getBatchNumber(),
-                    allocation.allocatedQuantity(),
-                    hierarchy.baseUnit().name(),
-                    medicine.getUnitPrice(),
-                    lineTotal
-            ));
+            List<LocalBatchEntity> localBatches = batchRepository.findByMedicineId(medicine.getId());
+            Map<UUID, LocalBatchEntity> batchById = localBatches.stream()
+                    .collect(Collectors.toMap(LocalBatchEntity::getId, b -> b));
+            List<StockBatch> domainBatches = localBatches.stream().map(LocalBatchEntity::toDomain).toList();
+
+            List<BatchAllocation> allocations = pickingStrategy.allocate(domainBatches, baseUnitsRequested, today);
+            allAllocations.addAll(allocations);
+
+            for (BatchAllocation allocation : allocations) {
+                LocalBatchEntity batch = batchById.get(allocation.batchId());
+                batch.setQuantityOnHand(batch.getQuantityOnHand() - allocation.allocatedQuantity());
+                batchRepository.save(batch);
+
+                long logicalClock = syncState.incrementAndGetLogicalClock();
+                UUID opId = UUID.randomUUID();
+                RxDetails persistedRx = rxDetails.isComplete() ? rxDetails : null;
+                BranchOperation command = new BranchOperation(
+                        opId, logicalClock, OperationType.SALE, batch.getId(),
+                        -allocation.allocatedQuantity(), medicine.getUnitPrice(), now, persistedRx);
+
+                outboxRepository.save(new OutboxOperationEntity(
+                        command.opId(),
+                        command.logicalClock(),
+                        command.type(),
+                        medicine.getId(),
+                        command.batchId(),
+                        command.qtyDelta(),
+                        command.unitPrice(),
+                        command.occurredAt(),
+                        command.rxDetails()
+                ));
+                outboxOpIds.add(opId);
+
+                BigDecimal lineTotal = medicine.getUnitPrice().multiply(BigDecimal.valueOf(allocation.allocatedQuantity()));
+                totalAmount = totalAmount.add(lineTotal);
+                receiptLines.add(new ReceiptLine(
+                        medicine.getBrandName() + " (" + medicine.getStrength() + ")",
+                        batch.getBatchNumber(),
+                        allocation.allocatedQuantity(),
+                        hierarchy.baseUnit().name(),
+                        medicine.getUnitPrice(),
+                        lineTotal
+                ));
+            }
         }
 
         syncStateRepository.save(syncState);
 
-        String receiptNumber = "RCPT-" + branchProperties.getBranchId() + "-" + System.currentTimeMillis();
+        String receiptNumber = "RCPT-" + branchProperties.getBranchId() + "-"
+                + syncState.getNextLogicalClock() + "-" + UUID.randomUUID().toString().substring(0, 6);
         ReceiptDocument document = new ReceiptDocument(
                 receiptNumber,
                 branchProperties.getBranchId(),
@@ -172,14 +195,14 @@ public class PosOperationService {
                 now,
                 receiptLines,
                 totalAmount,
-                rxDetails.patientName()
+                patientName
         );
         String printedText = receiptPrinter.printReceipt(document);
         receiptRepository.save(new ReceiptRecordEntity(
-                UUID.randomUUID(), receiptNumber, now, totalAmount, rxDetails.patientName(), printedText));
+                UUID.randomUUID(), receiptNumber, now, totalAmount, patientName, printedText));
 
         meterRegistry.counter("pharmasync.branch.sales.completed").increment();
-        return new PosSaleResponse(receiptNumber, baseUnitsRequested, totalAmount, allocations, outboxOpIds, printedText);
+        return new PosSaleResponse(receiptNumber, totalBaseUnitsSold, totalAmount, allAllocations, outboxOpIds, printedText);
     }
 
     @Transactional
@@ -189,20 +212,7 @@ public class PosOperationService {
 
         batch.setQuantityOnHand(batch.getQuantityOnHand() + request.quantity());
         batchRepository.save(batch);
-
-        BranchSyncStateEntity syncState = lockOrCreateSyncState();
-        long logicalClock = syncState.incrementAndGetLogicalClock();
-        Instant now = clock.instant();
-        BranchOperation command = new BranchOperation(
-                UUID.randomUUID(), logicalClock, OperationType.RETURN, batch.getId(),
-                request.quantity(), batch.getMedicine().getUnitPrice(), now, null);
-
-        OutboxOperationEntity saved = outboxRepository.save(new OutboxOperationEntity(
-                command.opId(), command.logicalClock(), command.type(),
-                batch.getMedicine().getId(), command.batchId(), command.qtyDelta(),
-                command.unitPrice(), command.occurredAt(), null));
-        syncStateRepository.save(syncState);
-        return toOutboxResponse(saved);
+        return appendOutboxOperation(batch.getMedicine(), batch.getId(), OperationType.RETURN, request.quantity());
     }
 
     @Transactional
@@ -218,20 +228,7 @@ public class PosOperationService {
 
         batch.setQuantityOnHand(batch.getQuantityOnHand() + request.quantity());
         batchRepository.save(batch);
-
-        BranchSyncStateEntity syncState = lockOrCreateSyncState();
-        long logicalClock = syncState.incrementAndGetLogicalClock();
-        Instant now = clock.instant();
-        BranchOperation command = new BranchOperation(
-                UUID.randomUUID(), logicalClock, OperationType.RECEIVE, batch.getId(),
-                request.quantity(), medicine.getUnitPrice(), now, null);
-
-        OutboxOperationEntity saved = outboxRepository.save(new OutboxOperationEntity(
-                command.opId(), command.logicalClock(), command.type(),
-                medicine.getId(), command.batchId(), command.qtyDelta(),
-                command.unitPrice(), command.occurredAt(), null));
-        syncStateRepository.save(syncState);
-        return toOutboxResponse(saved);
+        return appendOutboxOperation(medicine, batch.getId(), OperationType.RECEIVE, request.quantity());
     }
 
     @Transactional
@@ -242,17 +239,46 @@ public class PosOperationService {
         int delta = request.countedQuantity() - batch.getQuantityOnHand();
         batch.setQuantityOnHand(request.countedQuantity());
         batchRepository.save(batch);
+        return appendOutboxOperation(batch.getMedicine(), batch.getId(), OperationType.STOCK_COUNT, delta);
+    }
 
+    @Transactional
+    public OutboxOperationResponse recordTransferDispatch(PosTransferRequest request) {
+        LocalBatchEntity batch = batchRepository.findById(request.batchId())
+                .orElseThrow(() -> new BranchResourceNotFoundException("Batch not found: " + request.batchId()));
+        if (!batch.getState().canSell() || batch.getQuantityOnHand() < request.quantity()) {
+            throw new IllegalArgumentException("Insufficient sellable stock for transfer dispatch");
+        }
+        batch.setQuantityOnHand(batch.getQuantityOnHand() - request.quantity());
+        batchRepository.save(batch);
+        return appendOutboxOperation(batch.getMedicine(), batch.getId(), OperationType.TRANSFER_DISPATCH, -request.quantity());
+    }
+
+    @Transactional
+    public OutboxOperationResponse recordTransferReceive(PosTransferRequest request) {
+        LocalBatchEntity batch = batchRepository.findById(request.batchId())
+                .orElseThrow(() -> new BranchResourceNotFoundException("Batch not found: " + request.batchId()));
+        batch.setQuantityOnHand(batch.getQuantityOnHand() + request.quantity());
+        batchRepository.save(batch);
+        return appendOutboxOperation(batch.getMedicine(), batch.getId(), OperationType.TRANSFER_RECEIVE, request.quantity());
+    }
+
+    private OutboxOperationResponse appendOutboxOperation(
+            LocalMedicineEntity medicine,
+            UUID batchId,
+            OperationType type,
+            int qtyDelta
+    ) {
         BranchSyncStateEntity syncState = lockOrCreateSyncState();
         long logicalClock = syncState.incrementAndGetLogicalClock();
         Instant now = clock.instant();
         BranchOperation command = new BranchOperation(
-                UUID.randomUUID(), logicalClock, OperationType.STOCK_COUNT, batch.getId(),
-                delta, batch.getMedicine().getUnitPrice(), now, null);
+                UUID.randomUUID(), logicalClock, type, batchId,
+                qtyDelta, medicine.getUnitPrice(), now, null);
 
         OutboxOperationEntity saved = outboxRepository.save(new OutboxOperationEntity(
                 command.opId(), command.logicalClock(), command.type(),
-                batch.getMedicine().getId(), command.batchId(), command.qtyDelta(),
+                medicine.getId(), command.batchId(), command.qtyDelta(),
                 command.unitPrice(), command.occurredAt(), null));
         syncStateRepository.save(syncState);
         return toOutboxResponse(saved);

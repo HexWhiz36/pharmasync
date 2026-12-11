@@ -24,6 +24,11 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
 @EnableWebSecurity
@@ -32,7 +37,47 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        PasswordEncoder delegate = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        return new CachingVerificationPasswordEncoder(delegate);
+    }
+
+    private static class CachingVerificationPasswordEncoder implements PasswordEncoder {
+        private final PasswordEncoder delegate;
+        private final Map<String, byte[]> verifiedSha256Cache = new ConcurrentHashMap<>();
+
+        private CachingVerificationPasswordEncoder(PasswordEncoder delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public String encode(CharSequence rawPassword) {
+            return delegate.encode(rawPassword);
+        }
+
+        @Override
+        public boolean matches(CharSequence rawPassword, String encodedPassword) {
+            if (rawPassword == null || encodedPassword == null) {
+                return false;
+            }
+            byte[] candidateDigest = sha256(rawPassword.toString());
+            byte[] cachedDigest = verifiedSha256Cache.get(encodedPassword);
+            if (cachedDigest != null && MessageDigest.isEqual(cachedDigest, candidateDigest)) {
+                return true;
+            }
+            boolean matched = delegate.matches(rawPassword, encodedPassword);
+            if (matched && verifiedSha256Cache.size() < 256) {
+                verifiedSha256Cache.put(encodedPassword, candidateDigest);
+            }
+            return matched;
+        }
+
+        private static byte[] sha256(String input) {
+            try {
+                return MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     @Bean

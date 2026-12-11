@@ -26,7 +26,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
@@ -50,6 +50,7 @@ public class SyncWorkerService {
     private final LocalMedicineRepository medicineRepository;
     private final LocalBatchRepository batchRepository;
     private final LocalIncomingTransferRepository transferRepository;
+    private final TransactionTemplate transactionTemplate;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
 
@@ -61,6 +62,7 @@ public class SyncWorkerService {
             LocalMedicineRepository medicineRepository,
             LocalBatchRepository batchRepository,
             LocalIncomingTransferRepository transferRepository,
+            TransactionTemplate transactionTemplate,
             MeterRegistry meterRegistry,
             Clock clock
     ) {
@@ -71,6 +73,7 @@ public class SyncWorkerService {
         this.medicineRepository = medicineRepository;
         this.batchRepository = batchRepository;
         this.transferRepository = transferRepository;
+        this.transactionTemplate = transactionTemplate;
         this.meterRegistry = meterRegistry;
         this.clock = clock;
     }
@@ -87,28 +90,44 @@ public class SyncWorkerService {
         BranchSyncStateEntity state = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
                 .orElseGet(() -> syncStateRepository.save(new BranchSyncStateEntity()));
 
-        List<OutboxOperationEntity> pending = outboxRepository.findBySyncedFalseOrderByLogicalClockAsc(
-                PageRequest.of(0, properties.getMaxBatchSize()));
+        boolean firstPass = true;
+        while (true) {
+            List<OutboxOperationEntity> pending = outboxRepository.findBySyncedFalseOrderByLogicalClockAsc(
+                    PageRequest.of(0, properties.getMaxBatchSize()));
 
-        List<OperationPayload> payloads = pending.stream()
-                .map(OutboxOperationEntity::toPayload)
-                .toList();
+            if (!firstPass && pending.isEmpty()) {
+                break;
+            }
+            firstPass = false;
 
-        SyncBatchRequest request = new SyncBatchRequest(
-                properties.getBranchId(),
-                state.getLastHqDeltaClock(),
-                payloads
-        );
+            long currentDeltaClock = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
+                    .map(BranchSyncStateEntity::getLastHqDeltaClock)
+                    .orElse(state.getLastHqDeltaClock());
 
-        try {
-            SyncBatchResponse response = sendWithExponentialBackoff(request);
-            applySyncResponse(pending, response);
-            meterRegistry.counter("pharmasync.branch.sync.success").increment();
-        } catch (Exception ex) {
-            recordSyncFailure(pending, ex.getMessage());
-            meterRegistry.counter("pharmasync.branch.sync.failure").increment();
-            log.warn("HQ sync unavailable for branch {} (remaining offline, {} pending ops): {}",
-                    properties.getBranchId(), outboxRepository.countBySyncedFalse(), ex.getMessage());
+            List<OperationPayload> payloads = pending.stream()
+                    .map(OutboxOperationEntity::toPayload)
+                    .toList();
+
+            SyncBatchRequest request = new SyncBatchRequest(
+                    properties.getBranchId(),
+                    currentDeltaClock,
+                    payloads
+            );
+
+            try {
+                SyncBatchResponse response = sendWithExponentialBackoff(request);
+                transactionTemplate.executeWithoutResult(status -> applySyncResponse(pending, response));
+                meterRegistry.counter("pharmasync.branch.sync.success").increment();
+                if (pending.size() < properties.getMaxBatchSize()) {
+                    break;
+                }
+            } catch (Exception ex) {
+                transactionTemplate.executeWithoutResult(status -> recordSyncFailure(pending, ex.getMessage()));
+                meterRegistry.counter("pharmasync.branch.sync.failure").increment();
+                log.warn("HQ sync unavailable for branch {} (remaining offline, {} pending ops): {}",
+                        properties.getBranchId(), outboxRepository.countBySyncedFalse(), ex.getMessage());
+                break;
+            }
         }
 
         return getSyncStatus();
@@ -146,9 +165,12 @@ public class SyncWorkerService {
         throw lastException != null ? lastException : new IllegalStateException("Sync failed without exception");
     }
 
-    @Transactional
     protected void applySyncResponse(List<OutboxOperationEntity> sentOps, SyncBatchResponse response) {
         Instant now = clock.instant();
+        // Acquire pessimistic lock on singleton sync state first to prevent lost updates on nextLogicalClock
+        BranchSyncStateEntity state = syncStateRepository.findByIdForUpdate(BranchSyncStateEntity.SINGLETON_ID)
+                .orElseGet(BranchSyncStateEntity::new);
+
         Map<UUID, OutboxOperationEntity> sentMap = sentOps.stream()
                 .collect(Collectors.toMap(OutboxOperationEntity::getOpId, o -> o));
 
@@ -213,8 +235,6 @@ public class SyncWorkerService {
             }
         }
 
-        BranchSyncStateEntity state = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
-                .orElseGet(BranchSyncStateEntity::new);
         state.setLastAckedLogicalClock(Math.max(state.getLastAckedLogicalClock(), response.acknowledgedLogicalClock()));
         state.setLastHqDeltaClock(Math.max(state.getLastHqDeltaClock(), response.latestHqDeltaClock()));
         state.setLastSyncSuccessAt(now);
@@ -223,9 +243,10 @@ public class SyncWorkerService {
         syncStateRepository.save(state);
     }
 
-    @Transactional
     protected void recordSyncFailure(List<OutboxOperationEntity> pending, String errorMessage) {
         Instant now = clock.instant();
+        BranchSyncStateEntity state = syncStateRepository.findByIdForUpdate(BranchSyncStateEntity.SINGLETON_ID)
+                .orElseGet(BranchSyncStateEntity::new);
         String truncated = errorMessage != null && errorMessage.length() > 480
                 ? errorMessage.substring(0, 480) : errorMessage;
         for (OutboxOperationEntity op : pending) {
@@ -233,27 +254,26 @@ public class SyncWorkerService {
             op.setLastError(truncated);
             outboxRepository.save(op);
         }
-        BranchSyncStateEntity state = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
-                .orElseGet(BranchSyncStateEntity::new);
         state.setLastSyncAttemptAt(now);
         state.setLastSyncError(truncated);
         syncStateRepository.save(state);
     }
 
-    @Transactional(readOnly = true)
     public SyncStatusResponse getSyncStatus() {
-        BranchSyncStateEntity state = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
-                .orElseGet(BranchSyncStateEntity::new);
-        return new SyncStatusResponse(
-                properties.getBranchId(),
-                properties.getBranchName(),
-                outboxRepository.countBySyncedFalse(),
-                state.getNextLogicalClock(),
-                state.getLastAckedLogicalClock(),
-                state.getLastHqDeltaClock(),
-                state.getLastSyncSuccessAt(),
-                state.getLastSyncAttemptAt(),
-                state.getLastSyncError()
-        );
+        return transactionTemplate.execute(tx -> {
+            BranchSyncStateEntity state = syncStateRepository.findById(BranchSyncStateEntity.SINGLETON_ID)
+                    .orElseGet(BranchSyncStateEntity::new);
+            return new SyncStatusResponse(
+                    properties.getBranchId(),
+                    properties.getBranchName(),
+                    outboxRepository.countBySyncedFalse(),
+                    state.getNextLogicalClock(),
+                    state.getLastAckedLogicalClock(),
+                    state.getLastHqDeltaClock(),
+                    state.getLastSyncSuccessAt(),
+                    state.getLastSyncAttemptAt(),
+                    state.getLastSyncError()
+            );
+        });
     }
 }

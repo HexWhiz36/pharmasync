@@ -1,0 +1,6 @@
+=== QA3: Checkout Speed (5-Item Checkout p95 < 300ms, Barcode Lookup p95 < 50ms) ===
+[ONLINE] Barcode scan (n=200): p50=5.7ms, p95=8.68ms, max=21.38ms (target < 50ms)
+[ONLINE] 5-item checkout (n=100): p50=24.74ms, p95=55.86ms, max=100.19ms (target < 300ms)
+[OFFLINE] Barcode scan (n=200): p50=3.47ms, p95=4.63ms, max=8.73ms (target < 50ms)
+[OFFLINE] 5-item checkout (n=100): p50=16.55ms, p95=21.44ms, max=51.48ms (target < 300ms)
+QA3 latency thresholds satisfied both online and offline -> PASS

@@ -1,0 +1,7 @@
+=== QA1: Offline Continuity (72h Simulation, 5,000 Offline Sales) ===
+HQ stopped (branch BR-001 operating 100% offline).
+Recorded 5,000 offline POS sales in 26.91s.
+Pre-reconnect outbox pendingOperationsCount=5000
+Sync completed in 46.771s (106.9 ops/sec), target < 300.0s -> PASS
+HQ processedOperationsCount=5001 (1 receive + 5,000 sales, 0 lost, 0 duplicates)
+Converged stock on batch 254ca343-a400-493b-b63e-d52702be379d: HQ=1000, Branch=1000

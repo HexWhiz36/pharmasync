@@ -6,7 +6,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -14,11 +18,14 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "processed_branch_operations")
-public class ProcessedBranchOperationEntity {
+public class ProcessedBranchOperationEntity implements Persistable<UUID> {
 
     @Id
     @Column(name = "op_id")
     private UUID opId;
+
+    @Transient
+    private boolean isNew = true;
 
     @Column(name = "branch_id", nullable = false, length = 64)
     private String branchId;
@@ -78,6 +85,22 @@ public class ProcessedBranchOperationEntity {
         this.occurredAt = occurredAt;
         this.processedAt = processedAt;
         this.conflictSummaries = conflictSummaries;
+    }
+
+    @Override
+    public UUID getId() {
+        return opId;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
     }
 
     public UUID getOpId() {

@@ -1,0 +1,4 @@
+=== QA5: Low Bandwidth (256 kbps) & Resumable Mid-Sync Interruption (800 Sales) ===
+Phase 1 (interrupted at batch 5 over 256 kbps): elapsed=10.43s, pendingOperationsCount=400, lastAckedLogicalClock=401
+Phase 2 (resumed over 256 kbps): elapsed=8.34s, resume_batches_sent=4 (only remaining 400 ops)
+Total throttled sync duration=18.77s (target < 60.0s), total_bytes=326355, HQ processedOperationsCount=801 -> PASS

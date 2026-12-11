@@ -1,0 +1,7 @@
+=== QA4: Safety Assertions (Expired=0, Post-Recall=0, Missing-Rx=0) ===
+Expired batch sale blocked: HTTP 409, title='Insufficient Sellable Stock'
+Recalled batch sale blocked post-sync: HTTP 409, title='Insufficient Sellable Stock'
+Rx sale blocked (missing prescriberRegNo): HTTP 400, title='Prescription Required'
+Rx sale blocked (missing patientName): HTTP 400, title='Prescription Required'
+Rx sale blocked (missing prescriptionDate): HTTP 400, title='Prescription Required'
+Complete Rx sale permitted: HTTP 201 -> PASS
