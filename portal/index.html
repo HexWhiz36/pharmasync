@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaSync Control Hub</title>
+    <style>
+        :root {
+            --bg: #f3f6f8;
+            --surface: #ffffff;
+            --ink: #0f172a;
+            --muted: #475569;
+            --accent: #0f766e;
+            --accent-hover: #115e59;
+            --border: #cbd5e1;
+            --ok-bg: #dcfce7;
+            --ok-ink: #166534;
+            --off-bg: #fee2e2;
+            --off-ink: #991b1b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+        }
+        .topbar {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 16px 28px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .topbar h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+        .topbar p { margin: 2px 0 0; font-size: 13px; color: #cbd5e1; }
+        .status-strip { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+        .pill-online { background: var(--ok-bg); color: var(--ok-ink); border-color: #86efac; }
+        .pill-online .dot { background: #16a34a; }
+        .pill-offline { background: var(--off-bg); color: var(--off-ink); border-color: #fca5a5; }
+        .pill-offline .dot { background: #dc2626; }
+        main { max-width: 1080px; margin: 32px auto; padding: 0 24px; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 18px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .card h2 { margin: 0; font-size: 17px; }
+        .tag {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #e2e8f0;
+            color: #1e293b;
+            white-space: nowrap;
+        }
+        .card p { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+        .hint {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 13px;
+            margin-bottom: 14px;
+            color: var(--ink);
+        }
+        .hint code { font-weight: 700; color: var(--accent); }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn {
+            display: inline-block;
+            padding: 9px 14px;
+            border-radius: 6px;
+            background: var(--accent);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn-secondary {
+            background: #0f172a;
+        }
+        .btn-secondary:hover { background: #334155; }
+        footer {
+            max-width: 1080px;
+            margin: 24px auto 32px;
+            padding: 0 24px;
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <div>
+        <h1>PharmaSync Control Hub</h1>
+        <p>Single-entry portal for Head Office, Offline Branch POS, Swagger APIs, and Health Probes</p>
+    </div>
+    <div class="status-strip">
+        <span id="hq-status" class="status-pill">
+            <span class="dot"></span>
+            <span>Head Office: Checking...</span>
+        </span>
+        <span id="branch-status" class="status-pill">
+            <span class="dot"></span>
+            <span>Branch POS: Checking...</span>
+        </span>
+    </div>
+</header>
+
+<main>
+    <div class="grid">
+        <section class="card">
+            <div>
+                <div class="card-head">
+                    <h2>Head Office Dashboard</h2>
+                    <span class="tag">Port 8080</span>
+                </div>
+                <p>Central inventory across branches, 90-day expiry exposure, recalls, transfers, and velocity reordering.</p>
+                <div class="hint">Demo login username: <code>hq_admin</code></div>
+            </div>
+            <div class="actions">
+                <a class="btn" href="http://localhost:8080/" target="_blank" rel="noopener">Open Head Office</a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div>
+                <div class="card-head">
+                    <h2>Branch POS Counter (BR-001)</h2>
+                    <span class="tag">Port 8081</span>
+                </div>
+                <p>Offline-first counter sales (FEFO), Pack conversion, Rx enforcement, stock receiving, and Outbox sync.</p>
+                <div class="hint">Demo login username: <code>pharmacist</code></div>
+            </div>
+            <div class="actions">
+                <a class="btn" href="http://localhost:8081/" target="_blank" rel="noopener">Open Branch POS</a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div>
+                <div class="card-head">
+                    <h2>Head Office API Docs</h2>
+                    <span class="tag">Swagger UI</span>
+                </div>
+                <p>Interactive OpenAPI 3.1 documentation for Catalogue, Batches, Recalls, Transfers, Reordering, and Sync.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-secondary" href="http://localhost:8080/swagger-ui.html" target="_blank" rel="noopener">Open HQ Swagger</a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div>
+                <div class="card-head">
+                    <h2>Branch POS API Docs</h2>
+                    <span class="tag">Swagger UI</span>
+                </div>
+                <p>Interactive OpenAPI 3.1 documentation for POS Checkouts, Barcode Scan, Outbox Log, and Sync Triggers.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-secondary" href="http://localhost:8081/swagger-ui.html" target="_blank" rel="noopener">Open Branch Swagger</a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div>
+                <div class="card-head">
+                    <h2>System Health &amp; Readiness</h2>
+                    <span class="tag">Actuator</span>
+                </div>
+                <p>Direct Kubernetes/Docker readiness probes (JSON) for both Head Office and Branch POS services.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-secondary" href="http://localhost:8080/actuator/health/readiness" target="_blank" rel="noopener">HQ Readiness</a>
+                <a class="btn btn-secondary" href="http://localhost:8081/actuator/health/readiness" target="_blank" rel="noopener">Branch Readiness</a>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer>
+    <span>Polling <code>/status/hq</code> &amp; <code>/status/branch</code> every 5 seconds</span>
+    <span id="last-checked">Last checked: --</span>
+</footer>
+
+<script>
+    async function checkService(endpoint, elementId, label) {
+        const el = document.getElementById(elementId);
+        try {
+            const res = await fetch(endpoint, { cache: "no-store" });
+            if (!res.ok) {
+                throw new Error("HTTP " + res.status);
+            }
+            const data = await res.json();
+            if (data && data.status === "UP") {
+                el.className = "status-pill pill-online";
+                el.innerHTML = '<span class="dot"></span><span>' + label + ': Online</span>';
+                return;
+            }
+            throw new Error("Not UP");
+        } catch (_err) {
+            el.className = "status-pill pill-offline";
+            el.innerHTML = '<span class="dot"></span><span>' + label + ': Offline</span>';
+        }
+    }
+
+    async function refreshStatuses() {
+        await Promise.all([
+            checkService("/status/hq", "hq-status", "Head Office"),
+            checkService("/status/branch", "branch-status", "Branch POS")
+        ]);
+        document.getElementById("last-checked").textContent =
+            "Last checked: " + new Date().toLocaleTimeString();
+    }
+
+    refreshStatuses();
+    setInterval(refreshStatuses, 5000);
+</script>
+</body>
+</html>

@@ -26,9 +26,13 @@ Multi-module **Java 21 / Spring Boot 4.0.10** Software Architecture & Design Pat
    docker compose --profile branch-pos-2 up --build
    ```
 
+### Primary Single Entry Point
+Open **[http://localhost:3000](http://localhost:3000/)** (**PharmaSync Control Hub**) for live Online/Offline status badges and one-click access to Head Office, Branch POS, Swagger API Docs, and Readiness Probes.
+
 ### Service URLs & Demo Credentials (`.env.example`)
 | Service | URL | Swagger UI | Health Probe | Username / Password (from `.env.example`) |
 |---|---|---|---|---|
+| **Portal Control Hub** | `http://localhost:3000/` | — | `/status/hq`, `/status/branch` | No login required |
 | **Head Office** | `http://localhost:8080/` | `http://localhost:8080/swagger-ui.html` | `http://localhost:8080/actuator/health/readiness` | `HQ_ADMIN_USERNAME` (`hq_admin`) / `HQ_ADMIN_PASSWORD` (`change_me_hq_admin_password`) |
 | **Branch POS 1 (`BR-001`)** | `http://localhost:8081/` | `http://localhost:8081/swagger-ui.html` | `http://localhost:8081/actuator/health/readiness` | `BRANCH_STAFF_USERNAME` (`pharmacist`) / `BRANCH_STAFF_PASSWORD` (`change_me_staff_password`) |
 | **Branch POS 2 (`BR-002`, optional)** | `http://localhost:8082/` | `http://localhost:8082/swagger-ui.html` | `http://localhost:8082/actuator/health/readiness` | `BRANCH_STAFF_USERNAME` (`pharmacist`) / `BRANCH_STAFF_PASSWORD` (`change_me_staff_password`) |

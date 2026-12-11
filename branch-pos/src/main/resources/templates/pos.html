@@ -25,9 +25,20 @@
         .badge-ok { background: #dcfce7; color: #166534; }
         .badge-warn { background: #fef3c7; color: #b45309; }
         a { color: #0f766e; text-decoration: none; font-weight: 600; }
+        .topnav { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 8px; margin-bottom: 18px; font-size: 13px; }
+        .topnav strong { margin-right: auto; letter-spacing: 0.01em; }
+        .topnav a { color: #e2e8f0; padding: 4px 8px; border-radius: 5px; }
+        .topnav a:hover, .topnav a.active { background: #0f766e; color: #ffffff; }
     </style>
 </head>
 <body>
+<nav class="topnav">
+    <strong>PharmaSync</strong>
+    <a href="http://localhost:3000/">Portal Hub (3000)</a>
+    <a href="http://localhost:8080/">Head Office (8080)</a>
+    <a href="http://localhost:8081/" class="active">Branch POS (8081)</a>
+    <a href="/swagger-ui.html">API Docs (Swagger)</a>
+</nav>
 <header>
     <div>
         <h1 style="margin:0;">PharmaSync Branch POS Counter</h1>
